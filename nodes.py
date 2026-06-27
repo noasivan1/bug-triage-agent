@@ -9,6 +9,7 @@ from typing import TypedDict
 from google import genai
 from langgraph.types import interrupt
 
+from rules import CONFIDENCE_THRESHOLD, find_red_flags
 from schema import BugClassification
 
 
@@ -98,19 +99,32 @@ def classify(state: TriageState) -> dict:
 
 
 # --- 3. router (no LLM) ---
+# The classifier proposes a severity/component; the router makes the final call
+# and can override the model. The priority order below is deliberate: anything
+# that looks like a security/data-loss/outage issue goes to a human first, even
+# if the report is incomplete or the model rated it low.
 
 def router(state: TriageState) -> dict:
     c = state["classification"]
+    red_flags = find_red_flags(state.get("cleaned_text", ""))
 
-    # priority order matters here
-    if c["missing_info"]:                 # can't do anything until they tell us more
-        route = "request_info"
-    elif c["severity"] == "critical":     # critical -> a human has to look at it
+    if red_flags:
         route = "escalate_human"
-    else:                                 # anything else just gets assigned
+        reason = "red-flag match: " + ", ".join(red_flags)
+    elif c["missing_info"]:
+        route = "request_info"
+        reason = "missing info: " + ", ".join(c["missing_info"])
+    elif c["confidence"] < CONFIDENCE_THRESHOLD:
+        route = "escalate_human"
+        reason = f"low confidence ({c['confidence']:.2f} < {CONFIDENCE_THRESHOLD})"
+    elif c["severity"] == "critical":
+        route = "escalate_human"
+        reason = "model rated severity=critical"
+    else:
         route = "auto_assign"
+        reason = f"routine (severity={c['severity']}, confidence={c['confidence']:.2f})"
 
-    return {"route": route}
+    return {"route": route, "reason": reason, "red_flags": red_flags}
 
 
 def route_decision(state: TriageState) -> str:
