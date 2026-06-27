@@ -1,0 +1,22 @@
+# Secrets - never commit the real key
+.env
+
+# Decision audit log (can contain report text)
+decisions.log.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.python-version
+
+# Test / build artifacts
+.pytest_cache/
+build/
+dist/
+
+# OS
+.DS_Store
