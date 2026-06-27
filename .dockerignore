@@ -1,0 +1,11 @@
+# Never ship secrets, local envs, or caches into the image.
+.env
+.venv
+.git
+.gitignore
+__pycache__
+*.pyc
+.pytest_cache
+decisions.log.jsonl
+.DS_Store
+README.md
